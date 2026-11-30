@@ -29,6 +29,8 @@ interface Inquiry {
     message: string;
     status: "PENDING" | "IN_PROGRESS" | "RESPONDED" | "CLOSED";
     adminNote?: string;
+    spam?: boolean;
+    spamReason?: string;
     createdAt: string;
 }
 
@@ -48,6 +50,9 @@ export default function AdminContactPage() {
     const [pages, setPages] = useState(1);
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
+    // Spam tab: junk the website set aside (bots, random letters). Deleted after 30 days.
+    const [showSpam, setShowSpam] = useState(false);
+    const [spamCount, setSpamCount] = useState(0);
 
     const [selected, setSelected] = useState<Inquiry | null>(null);
     const [adminNote, setAdminNote] = useState("");
@@ -58,10 +63,11 @@ export default function AdminContactPage() {
             setLoading(true);
 
             const { data } = await axios.get("/admin/contact", {
-                params: { page, search, status },
+                params: { page, search, status, spam: showSpam ? "true" : undefined },
             });
 
             setInquiries(data.inquiries);
+            setSpamCount(data.spamCount || 0);
             setPages(data.pages);
         } catch (error) {
             console.error("FETCH INQUIRIES ERROR:", error);
@@ -73,7 +79,21 @@ export default function AdminContactPage() {
 
     useEffect(() => {
         fetchInquiries();
-    }, [page, search, status]);
+    }, [page, search, status, showSpam]);
+
+    const setSpam = async (spam: boolean) => {
+        if (!selected) return;
+        try {
+            setSaving(true);
+            await axios.patch(`/admin/contact/${selected._id}/spam`, { spam });
+            setSelected(null);
+            fetchInquiries();
+        } catch (error) {
+            toastError(getErrorMessage(error));
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const updateStatus = async (newStatus: Inquiry["status"]) => {
         if (!selected) return;
@@ -144,6 +164,26 @@ export default function AdminContactPage() {
                     </div>
 
                     <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                        <div className="inline-flex rounded-xl border border-black/10 bg-white p-1 text-sm">
+                            <button
+                                onClick={() => {
+                                    setPage(1);
+                                    setShowSpam(false);
+                                }}
+                                className={`rounded-lg px-3 py-2 font-medium ${!showSpam ? "bg-brand-primary text-white" : "text-text-primary hover:bg-black/5"}`}
+                            >
+                                Enquiries
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setPage(1);
+                                    setShowSpam(true);
+                                }}
+                                className={`rounded-lg px-3 py-2 font-medium ${showSpam ? "bg-brand-primary text-white" : "text-text-primary hover:bg-black/5"}`}
+                            >
+                                Spam{spamCount ? ` (${spamCount})` : ""}
+                            </button>
+                        </div>
                         <select
                             className="rounded-xl border border-black/10 bg-white px-4 py-3 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10"
                             value={status}
@@ -165,9 +205,11 @@ export default function AdminContactPage() {
             <div className="overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-sm">
                 <div className="flex items-center justify-between border-b border-black/5 bg-bg-surface px-5 py-4">
                     <div>
-                        <h2 className="text-sm font-semibold text-text-primary">All Inquiries</h2>
+                        <h2 className="text-sm font-semibold text-text-primary">{showSpam ? "Spam" : "All Inquiries"}</h2>
                         <p className="mt-0.5 text-xs text-text-secondary">
-                            Search, review, and update customer conversations.
+                            {showSpam
+                                ? "Set aside automatically (bots, random letters); no email was sent to you. Open one and press Not spam if it's real. Deleted after 30 days."
+                                : "Search, review, and update customer conversations."}
                         </p>
                     </div>
                     <div className="text-xs text-text-secondary">
@@ -314,6 +356,11 @@ export default function AdminContactPage() {
                                 >
                                     {selected.status.replace("_", " ")}
                                 </span>
+                                {selected.spam && (
+                                    <span className="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700" title={selected.spamReason}>
+                                        Spam{selected.spamReason ? `: ${selected.spamReason}` : ""}
+                                    </span>
+                                )}
 
                                 <button
                                     onClick={() => setSelected(null)}
@@ -399,6 +446,18 @@ export default function AdminContactPage() {
                                         className="rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black disabled:opacity-50"
                                     >
                                         Close Inquiry
+                                    </button>
+
+                                    <button
+                                        onClick={() => setSpam(!selected.spam)}
+                                        disabled={saving}
+                                        className={`rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:opacity-50 ${
+                                            selected.spam
+                                                ? "bg-green-600 text-white hover:bg-green-700"
+                                                : "border border-red-200 text-red-700 hover:bg-red-50"
+                                        }`}
+                                    >
+                                        {selected.spam ? "Not spam" : "Mark as spam"}
                                     </button>
 
                                     <button

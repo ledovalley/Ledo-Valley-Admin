@@ -42,9 +42,14 @@ export default function ContactCustomer({ phone, name, orderNumber, status, cour
         text: `Hello ${first}, this is Ledo Valley Tea. We're getting your order #${orderNumber} ready to send. Could you please confirm your full delivery address with a nearby landmark? Thank you!`,
       });
     }
-    if (status === "SHIPPED") {
+    // Tracking details: once shipped, or as soon as a Shiprocket pickup is
+    // booked (it has a tracking number before the courier collects it).
+    const booked = status === "READY_TO_SHIP" && !!trackingNumber;
+    if (status === "SHIPPED" || booked) {
       const tracking = [
-        `Hello ${first}, your Ledo Valley Tea order #${orderNumber} is on its way${courierName ? ` with ${courierName}` : ""}.`,
+        booked
+          ? `Hello ${first}, your Ledo Valley Tea order #${orderNumber} is packed and booked${courierName ? ` with ${courierName}` : ""}. The courier will pick it up soon.`
+          : `Hello ${first}, your Ledo Valley Tea order #${orderNumber} is on its way${courierName ? ` with ${courierName}` : ""}.`,
         trackingNumber ? `Tracking number: ${trackingNumber}` : "",
         trackingUrl ? `Track it here: ${trackingUrl}` : "",
         "Thank you for ordering!",
@@ -52,6 +57,8 @@ export default function ContactCustomer({ phone, name, orderNumber, status, cour
         .filter(Boolean)
         .join("\n");
       list.push({ key: "tracking", label: "Tracking details", text: tracking });
+    }
+    if (status === "SHIPPED") {
       list.push({
         key: "missed",
         label: "Courier couldn't deliver",

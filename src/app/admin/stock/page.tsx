@@ -100,15 +100,23 @@ export default function StockPage() {
     }
     try {
       setSaving(row.variantId);
-      await api.put(`/admin/products/${row.productId}/variants/${row.variantId}`, { stock: value });
+      // stockWas: if packs sold (or came back) since this page loaded, the
+      // server keeps those changes and applies only the difference typed here.
+      const res = await api.put(`/admin/products/${row.productId}/variants/${row.variantId}`, {
+        stock: value,
+        stockWas: row.stock,
+      });
+      const saved = Number(res.data?.variant?.stock);
+      const finalStock = Number.isFinite(saved) ? saved : value;
+      const meanwhile = Number(res.data?.stockChangedMeanwhile) || 0;
       setRows((prev) =>
         prev.map((r) =>
           r.variantId === row.variantId
             ? {
                 ...r,
-                stock: value,
-                low: r.onSale && value <= threshold,
-                daysLeft: r.sold30 > 0 ? Math.floor(value / (r.sold30 / 30)) : null,
+                stock: finalStock,
+                low: r.onSale && finalStock <= threshold,
+                daysLeft: r.sold30 > 0 ? Math.floor(finalStock / (r.sold30 / 30)) : null,
               }
             : r
         )
@@ -118,7 +126,11 @@ export default function StockPage() {
         delete next[row.variantId];
         return next;
       });
-      success(`${row.productName} ${row.weight}: stock set to ${value}`);
+      success(
+        meanwhile
+          ? `${row.productName} ${row.weight}: ${Math.abs(meanwhile)} ${meanwhile < 0 ? "sold" : "came back"} since this page opened, so stock is now ${finalStock}`
+          : `${row.productName} ${row.weight}: stock set to ${finalStock}`
+      );
     } catch (err) {
       toastError(getErrorMessage(err));
     } finally {

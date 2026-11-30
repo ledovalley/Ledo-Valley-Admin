@@ -5,6 +5,7 @@ import axios from "@/lib/api";
 import { useToast } from "@/components/ui/ToastProvider";
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import Image from "next/image";
+import { BannerEditDialog, BannerFooter, moveBanner, type EditableBanner } from "@/components/admin/banners/BannerEditing";
 import {
     Trash2,
     Eye,
@@ -24,6 +25,9 @@ interface Banner {
     };
     title?: string;
     subtitle?: string;
+    buttonText?: string;
+    buttonLink?: string;
+    mobileImage?: { url?: string } | null;
     isActive: boolean;
 }
 
@@ -64,6 +68,20 @@ export default function AdminShopBannersPage() {
     useEffect(() => {
         fetchBanners();
     }, []);
+
+    /* Edit a banner / change the order they show in. */
+    const [editing, setEditing] = useState<Banner | null>(null);
+    const [moving, setMoving] = useState(false);
+    const move = async (index: number, dir: -1 | 1) => {
+        try {
+            setMoving(true);
+            setBanners(await moveBanner("/admin/shop-banner", banners, index, dir));
+        } catch (error) {
+            toastError(getErrorMessage(error));
+        } finally {
+            setMoving(false);
+        }
+    };
 
     const handleImageChange = (
         e: React.ChangeEvent<HTMLInputElement>,
@@ -397,7 +415,7 @@ export default function AdminShopBannersPage() {
                                 </div>
                             ) : (
                                 <div className="grid gap-5 md:grid-cols-2">
-                                    {banners.map((banner) => (
+                                    {banners.map((banner, index) => (
                                         <div
                                             key={banner._id}
                                             className="group overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
@@ -463,6 +481,14 @@ export default function AdminShopBannersPage() {
                                                     </p>
                                                 </div>
                                             </div>
+                                            <BannerFooter
+                                                index={index}
+                                                count={banners.length}
+                                                banner={banner as EditableBanner}
+                                                busy={moving}
+                                                onMove={(dir) => move(index, dir)}
+                                                onEdit={() => setEditing(banner)}
+                                            />
                                         </div>
                                     ))}
                                 </div>
@@ -471,6 +497,20 @@ export default function AdminShopBannersPage() {
                     </div>
                 </div>
             </div>
+
+            {editing && (
+                <BannerEditDialog
+                    endpoint="/admin/shop-banner"
+                    banner={editing as EditableBanner}
+                    teaTypes={TEA_TYPES}
+                    onClose={() => setEditing(null)}
+                    onSaved={() => {
+                        setEditing(null);
+                        toastSuccess("Banner updated.");
+                        fetchBanners();
+                    }}
+                />
+            )}
         </div>
     );
 }

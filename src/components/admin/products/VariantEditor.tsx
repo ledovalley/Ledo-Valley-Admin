@@ -68,6 +68,8 @@ export default function VariantEditor({ productId, variant, onSaved, onCancel }:
             setError(null);
             await api.put(`/admin/products/${productId}/variants/${variant._id}`, {
                 stock: Number(stock),
+                // Lets the server keep any sales made while this form was open.
+                stockWas: variant.stock ?? 0,
                 weight: { value: Number(weightValue), unit: weightUnit },
                 costPrice: Number(costPrice),
                 sellingPrice: Number(sellingPrice),

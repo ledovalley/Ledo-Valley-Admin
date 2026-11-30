@@ -282,6 +282,18 @@ export default function OrdersPage() {
         }
     };
 
+    // Opening an order: the row shows "Opening…" straight away and further
+    // clicks are ignored until the order page appears.
+    const [openingId, setOpeningId] = useState<string | null>(null);
+    const openOrder = (id: string) => {
+        if (openingId) return;
+        setOpeningId(id);
+        router.push(`/admin/orders/${id}`);
+        // If the page hasn't appeared after 15 s (bad connection), allow clicking again.
+        setTimeout(() => setOpeningId(null), 15000);
+    };
+    const prefetchOrder = (id: string) => router.prefetch(`/admin/orders/${id}`);
+
     const advanceSelected = (step: NextStep) => {
         const targets = [...selectedOrders];
         setConfirm({
@@ -683,7 +695,11 @@ export default function OrdersPage() {
                                 const isSelected = selected.has(order._id);
                                 const isBusy = rowBusy === order._id;
                                 return (
-                                    <li key={order._id} className={`flex gap-3 px-4 py-4 ${isSelected ? "bg-brand-primary/5" : ""}`}>
+                                    <li
+                                        key={order._id}
+                                        aria-busy={openingId === order._id}
+                                        className={`flex gap-3 px-4 py-4 transition ${isSelected ? "bg-brand-primary/5" : ""} ${openingId === order._id ? "pointer-events-none bg-brand-primary/10 opacity-80" : ""}`}
+                                    >
                                         <input
                                             type="checkbox"
                                             aria-label={`Select order ${order.orderNumber}`}
@@ -695,11 +711,18 @@ export default function OrdersPage() {
                                         <div className="min-w-0 flex-1">
                                             <button
                                                 type="button"
-                                                onClick={() => router.push(`/admin/orders/${order._id}`)}
+                                                onClick={() => openOrder(order._id)}
                                                 className="block w-full text-left"
                                             >
                                                 <span className="flex items-baseline justify-between gap-2">
-                                                    <span className="font-semibold text-text-primary">#{order.orderNumber}</span>
+                                                    <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+                                                        #{order.orderNumber}
+                                                        {openingId === order._id && (
+                                                            <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-primary">
+                                                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening…
+                                                            </span>
+                                                        )}
+                                                    </span>
                                                     <span className="font-semibold text-text-primary">{formatINR(order.grandTotal)}</span>
                                                 </span>
                                                 <span className="mt-0.5 block truncate text-sm text-text-primary">
@@ -735,14 +758,14 @@ export default function OrdersPage() {
                                                     </button>
                                                 ) : order.payment.status === "REFUND_PENDING" || order.status === "RETURN_REQUESTED" ? (
                                                     <button
-                                                        onClick={() => router.push(`/admin/orders/${order._id}`)}
+                                                        onClick={() => openOrder(order._id)}
                                                         className={`flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-white ${order.payment.status === "REFUND_PENDING" ? "bg-red-600" : "bg-orange-600"}`}
                                                     >
                                                         {order.payment.status === "REFUND_PENDING" ? "Refund" : "Review return"}
                                                     </button>
                                                 ) : (
                                                     <button
-                                                        onClick={() => router.push(`/admin/orders/${order._id}`)}
+                                                        onClick={() => openOrder(order._id)}
                                                         className="flex-1 rounded-xl border border-black/10 px-3 py-2.5 text-sm font-medium text-text-primary"
                                                     >
                                                         Open
@@ -801,8 +824,10 @@ export default function OrdersPage() {
                                     return (
                                         <tr
                                             key={order._id}
-                                            onClick={() => router.push(`/admin/orders/${order._id}`)}
-                                            className={`cursor-pointer border-t border-black/10 transition hover:bg-gray-50 ${isSelected ? "bg-brand-primary/5" : ""}`}
+                                            onClick={() => openOrder(order._id)}
+                                            onMouseEnter={() => prefetchOrder(order._id)}
+                                            aria-busy={openingId === order._id}
+                                            className={`cursor-pointer border-t border-black/10 transition hover:bg-gray-50 ${isSelected ? "bg-brand-primary/5" : ""} ${openingId === order._id ? "pointer-events-none bg-brand-primary/10" : ""} ${openingId && openingId !== order._id ? "cursor-wait" : ""}`}
                                         >
                                             <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                                                 <input
@@ -815,7 +840,14 @@ export default function OrdersPage() {
                                                 />
                                             </td>
                                             <td className="px-4 py-3">
-                                                <div className="font-semibold text-text-primary">#{order.orderNumber}</div>
+                                                <div className="flex items-center gap-1.5 font-semibold text-text-primary">
+                                                    #{order.orderNumber}
+                                                    {openingId === order._id && (
+                                                        <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-primary">
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening…
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="mt-0.5 text-xs text-text-secondary">{formatDate(order.createdAt)}</div>
                                             </td>
                                             <td className="px-4 py-3">
@@ -856,14 +888,14 @@ export default function OrdersPage() {
                                                         </button>
                                                     ) : order.payment.status === "REFUND_PENDING" ? (
                                                         <button
-                                                            onClick={() => router.push(`/admin/orders/${order._id}`)}
+                                                            onClick={() => openOrder(order._id)}
                                                             className="min-w-32 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
                                                         >
                                                             Refund
                                                         </button>
                                                     ) : order.status === "RETURN_REQUESTED" ? (
                                                         <button
-                                                            onClick={() => router.push(`/admin/orders/${order._id}`)}
+                                                            onClick={() => openOrder(order._id)}
                                                             className="min-w-32 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-orange-700"
                                                         >
                                                             Review return

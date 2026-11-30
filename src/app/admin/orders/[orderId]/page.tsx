@@ -1234,7 +1234,8 @@ export default function OrderDetailsPage() {
                                 status={order.status}
                                 courierName={order.shipping?.courierName}
                                 trackingNumber={order.shipping?.awbCode}
-                                trackingUrl={order.shipping?.trackingUrl || undefined}
+                                // Shiprocket parcels: their tracking page; sent another way: the link staff entered.
+                                trackingUrl={trackLink || undefined}
                             />
                         </Card>
 
